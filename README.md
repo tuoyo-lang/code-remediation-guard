@@ -4,6 +4,12 @@
 
 A zero-trust multi-agent code evaluation, leak detection, and sandboxed remediation system built in strict Python (`Pydantic v2.14+`, `FastAPI`, `mypy --strict`, `uv`, Docker). Completes the 5-repo Platform-to-Domain AI engineering stack by activating **all 6 of 6 security models**, routing destructive GitHub PR remediation and CI check blocks through [`mcp-zero-trust-gateway`](https://github.com/tuoyo-lang/mcp-zero-trust-gateway) and emitting OpenTelemetry GenAI `TelemetrySpan` contracts consumed by [`agent-evalops-router`](https://github.com/tuoyo-lang/agent-evalops-router).
 
+## Live Demo (Render Sandbox)
+
+- **Interactive Gradio Portal (Zero-Click Sandbox Auth):** https://code-remediation-guard-portal.onrender.com
+- **Governance API (`/health` & `/audit/anchor`):** https://code-remediation-guard-api.onrender.com/health
+- **Note:** Hosted on Render Free tier (`dry_run_adapter` locked, network-disabled sandbox enabled); if idle for 15+ minutes, allow ~45–60s for cold start on the first request.
+
 ## Architecture & Security Controls (All 6 of 6 Models Active)
 
 - **3 Deterministic Read-Only Specialists (`analyzers.py`):** Grounded AST, Shannon-entropy, and multi-language structural analyzers across Python, TypeScript, Go, and Java—covering **Secret/Data Leaks** (cloud/API keys, PEM keys, DB URIs, JWTs, high-entropy literals with placeholder exemptions), **Resource/Memory Leaks** (unclosed file/DB/socket handles, `@lru_cache(maxsize=None)`, unbounded global containers), and **Efficiency Anti-Patterns** ($O(N^2)$ nested loops, $N+1$ DB/HTTP calls inside loops, uncompiled regexes).

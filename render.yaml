@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: code-remediation-guard-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    # Upgrade path for paid 14-day DevSecOps Shadow Pilots:
+    # 1) Change `plan: free` to `plan: starter`
+    # 2) Uncomment the 1 GB persistent disk below:
+    # disk:
+    #   name: code-remediation-guard-data
+    #   mountPath: /app/data
+    #   sizeGB: 1
+    envVars:
+      - key: CODEGUARD_JWT_SECRET
+        sync: false
+      - key: AUDIT_HMAC_KEY
+        generateValue: true
+      - key: DRY_RUN_MODE
+        value: "false"
+      - key: KILL_SWITCH_ACTIVE
+        value: "false"
+      - key: EXECUTION_ADAPTER
+        value: dry_run_adapter
+      - key: CODEGUARD_DB_PATH
+        value: /app/data/code_remediation_guard.db
+
+  - type: web
+    name: code-remediation-guard-portal
+    runtime: docker
+    dockerfilePath: ./Dockerfile.portal
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    # Upgrade path for always-on demos: change `plan: free` to `plan: starter`
+    envVars:
+      - key: CODEGUARD_API_URL
+        value: https://code-remediation-guard-api.onrender.com
+      - key: PORTAL_API_TIMEOUT_SECONDS
+        value: "75"
+      - key: GRADIO_SERVER_NAME
+        value: 0.0.0.0
+      - key: SANDBOX_OPERATOR_JWT
+        sync: false
+      - key: SANDBOX_APPROVER_JWT
+        sync: false

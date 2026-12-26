@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock README.md ./
+COPY src ./src
+
+RUN uv sync --frozen --no-dev \
+    && useradd --create-home --shell /bin/bash appuser \
+    && mkdir -p /app/data \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8000
+
+CMD ["sh", "-c", "exec uv run --no-sync uvicorn code_remediation_guard.app:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}"]

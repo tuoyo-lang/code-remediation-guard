@@ -1,0 +1,78 @@
+name: CI Verification & Dual-Docker Gate
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Sync frozen dependencies with UI extras
+        run: uv sync --frozen --extra ui
+
+      - name: Lint and security scan (ruff)
+        run: uv run ruff check src portals benchmarks evals tests
+
+      - name: Strict static typing (mypy)
+        run: uv run mypy src portals benchmarks evals tests
+
+      - name: Run 20-case (6+6+8) security & code-remediation benchmarks
+        run: uv run python -m benchmarks.benchmark_runner
+
+      - name: Run 12-case extended multi-language DevSecOps suite
+        run: uv run python -m evals.run_codeguard_suite
+
+      - name: Gradio UI construction smoke check
+        run: |
+          uv run python -c "from code_remediation_guard.gradio_demo import build_gradio_app; build_gradio_app(); print('GRADIO_UI_OK')"
+
+      - name: Run unit, portal boundary, and Hypothesis fuzzing suite
+        run: uv run pytest -v
+
+  docker-smoke:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build frozen API container image
+        run: docker build -t code-remediation-guard:ci .
+
+      - name: Build frozen Gradio portal container image
+        run: docker build -f Dockerfile.portal -t code-remediation-guard-portal:ci .
+
+      - name: Verify API container /health on dynamic Render PORT=10000
+        run: |
+          docker run -d --name codeguard-smoke -p 127.0.0.1:10000:10000 \
+            -e PORT="10000" \
+            -e CODEGUARD_JWT_SECRET="ci-smoke-codeguard-jwt-32-bytes!" \
+            -e AUDIT_HMAC_KEY="ci-smoke-codeguard-hmac-32bytes!" \
+            -e EXECUTION_ADAPTER="dry_run_adapter" \
+            code-remediation-guard:ci
+          trap 'docker logs codeguard-smoke || true; docker rm -f codeguard-smoke || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /tmp/health.json http://127.0.0.1:10000/health; then
+              cat /tmp/health.json
+              grep -q '"version":"0.1.0"' /tmp/health.json
+              grep -q '"execution_adapter":"dry_run_adapter"' /tmp/health.json
+              grep -q '"hmac_keyed_audit":true' /tmp/health.json
+              grep -q '"sandbox_isolated":true' /tmp/health.json
+              grep -q '"sandbox_network_disabled":true' /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container /health check timed out"
+          exit 1
